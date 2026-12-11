@@ -1,0 +1,12 @@
+# R session artefacts
+.RData
+.Rhistory
+.Rapp.history
+.Rproj.user/
+.Ruserdata/
+
+# Local input data: large, third-party, and not redistributed here
+preprocessed/
+processed/
+brca_metabric/
+gdsc/
