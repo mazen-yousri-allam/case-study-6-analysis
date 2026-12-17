@@ -37,7 +37,7 @@ Every table below is written by `analysis/signature_scoring_and_drug_response.R`
 | `signature_heterogeneity.csv` | Test of whether the effect differs between tumour types. |
 | `signature_time_auc.csv` | Time-dependent AUC at 3 and 5 years. |
 | `signature_model_comparison.csv` | Factor-only, signature-only and combined models compared by AIC. |
-| `signature_external_validation.csv` | Signature survival in METABRIC and GSE39582, when available. |
+| `signature_external_validation.csv` | Signature survival in METABRIC, when available. |
 
 ## Part 2: drug response
 
@@ -56,7 +56,7 @@ Every table below is written by `analysis/signature_scoring_and_drug_response.R`
 | `target_ranking.csv` | Genes ranked by how many independent evidence types point at them. |
 | `signature_genes.csv` | All signature genes with factor, weight and signature label. |
 | `leading_edge_genes.csv` | Leading-edge genes of the top enriched pathway per factor. |
-| `qpcr_panel.csv` | The five genes per role proposed for the qPCR panel, with the evidence behind each. |
+| `qpcr_panel.csv` | The genes proposed for the qPCR panel, `PANEL_N` per role, with the evidence behind each. The panel reported in the paper uses three reference genes: CIAO1 and HNRNPL from the reference-gene selection, and SF3A1 from the published pan-cancer reference set (Krasnov et al., 2019). |
 | `gene_survival_by_tumor.csv` | Per-gene hazard ratios per tumour type, with a consistency flag across tumours. |
 | `methylation_markers.csv` | CpGs with the largest weight per signature factor. |
 | `patient_table.csv` | One row per patient: factor scores, signature scores, mutation burden, copy-number instability, predicted drug response. |
@@ -74,3 +74,4 @@ Every table below is written by `analysis/signature_scoring_and_drug_response.R`
 | File | What it answers |
 | --- | --- |
 | `methylation_markers_annotated.csv` | The Part 2 methylation markers with gene, region, island relation, regulatory feature and a flag for genes that are also in the RNA signature. |
+
