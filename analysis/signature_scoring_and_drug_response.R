@@ -488,18 +488,7 @@ if (file.exists(mb_file)) {
   mb_df <- ext_data(mb, clin_mb)
 } else message("METABRIC folder not found: external BRCA validation skipped")
 
-geo_cox <- function(gse_id, gene_col, time_col, event_col, event_yes) {
-  g <- GEOquery::getGEO(gse_id)[[1]]
-  m <- geo_genes(g, gene_col)
-  p <- Biobase::pData(g)
-  x <- ext_data(m, data.frame(patient = colnames(m), os_time = as.numeric(p[[time_col]]),
-                              os_event = as.integer(p[[event_col]] == event_yes)))
-  ext_cox(x, gse_id)
-}
-coad_val <- tryCatch(geo_cox("GSE39582", "Gene Symbol", "os.delay (months):ch1", "os.event:ch1", "1"),
-                     error = function(e) { message("GSE39582 skipped: ", conditionMessage(e)); NULL })
-
-external <- bind_rows(if (!is.null(mb_df)) ext_cox(mb_df, "METABRIC"), coad_val)
+external <- if (is.null(mb_df)) data.frame() else ext_cox(mb_df, "METABRIC")
 if (nrow(external) > 0) write.csv(external, "results/signature_external_validation.csv", row.names = FALSE)
 
 # ---- 4. drug response (oncoPredict, resumable) ----
