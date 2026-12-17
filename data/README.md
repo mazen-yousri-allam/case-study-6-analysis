@@ -26,7 +26,6 @@ The script reads everything relative to the working directory, which is the repo
 | --- | --- | --- |
 | GDSC2 training set, `GDSC2_Expr*.rds` and `GDSC2_Res*.rds` | a `gdsc/` folder; the script searches for them recursively from the working directory | oncoPredict GDSC2 training data, https://osf.io/c6tfx/ |
 | METABRIC expression and clinical, `data_mrna_illumina_microarray.txt` and `data_clinical_patient.txt` | `brca_metabric/` | cBioPortal, METABRIC breast cancer study |
-| GSE39582 | downloaded at run time | GEO, colon cancer cohort |
 | GSE25055 | downloaded at run time | GEO, breast neoadjuvant chemotherapy cohort |
 
 METABRIC is optional. Without `brca_metabric/`, the external BRCA validation is skipped and the script prints a message.
