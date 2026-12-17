@@ -6,10 +6,11 @@ A MOFA2 factor model summarises the multi-omics data of each cohort into latent 
 
 ## Scope and status
 
-- Every analysis runs on public data: TCGA, METABRIC, GSE39582 and GSE25055.
+- Every analysis runs on public data: TCGA, METABRIC and GSE25055.
 - The tables in `results/` are computational outputs. No wet-lab experiment was performed for this study.
-- The experimental work described in the accompanying report (Western blot, IHC, flow cytometry, ChIP-seq, qPCR) is a set of proposed protocols, not results.
+- The experimental work described in the full version of the report (Western blot, IHC, flow cytometry, ChIP-seq, qPCR) is a set of proposed protocols, not results. The paper itself reports the computational analysis only.
 - Predicted drug response is a model estimate trained on GDSC2, not a measured sensitivity.
+- `results/qpcr_panel.csv` is the discovery panel: `N_REF` reference genes chosen from the data and `PANEL_N` genes per role. It is not the manuscript's panel. The paper reports a curated panel of 38 genes in eight groups whose three reference genes are CIAO1 and HNRNPL from this selection plus SF3A1 from the published pan-cancer reference set (Krasnov et al., 2019), so the script's panel output and the paper's panel are deliberately different objects.
 
 ## Repository layout
 
@@ -45,9 +46,9 @@ Four parts, run in order. Each part clears the global environment down to the se
 - Copy number: amplifications of 3-fold or more, deletions, whether each drives its own RNA, and a copy-number instability score (fraction of genes away from ploidy) tested against survival.
 - Signatures: GSEA of every factor against Hallmark and Reactome gene sets, variance explained per view, signature sizes from 10 to 100 genes scored by concordance index, and time-dependent AUC at 3 and 5 years.
 - Survival: pooled and per-tumour Cox models for the signatures, a heterogeneity test across tumours, and a comparison of factor-only, signature-only and combined models by AIC.
-- External validation: METABRIC for BRCA and GSE39582 for COAD, when those folders are present.
+- External validation: METABRIC for BRCA, when that folder is present.
 - Drug response: oncoPredict per cohort from GDSC2, correlation between predicted response and signature scores, the genes that track predicted response, the 10 drugs with the strongest association, and pairwise correlations between those drugs.
-- Targets and panel: genes ranked by how many independent criteria they satisfy, five reference genes with high expression and low variance in all three cohorts, and a qPCR panel of five genes per role.
+- Targets and panel: genes ranked by how many independent criteria they satisfy, reference genes chosen for high expression and lowest variance across the three cohorts (`N_REF`, five by default), and a qPCR panel assembled from those lists (`PANEL_N` genes per role). The panel reported in the paper uses three reference genes: CIAO1 and HNRNPL from this selection, and SF3A1 from the published pan-cancer reference set (Krasnov et al., 2019).
 - Patient table: factor scores, signature scores, mutation burden, copy-number instability and predicted drug response, one row per patient.
 - Saves the working objects to `results/analysis_objects.RData`.
 
@@ -61,7 +62,7 @@ Annotates the strongest methylation markers from the model against the Illumina 
 
 ## Inputs
 
-The script needs objects produced by an earlier preprocessing step that is not part of this repository: the MOFA input matrices, patient metadata, the matched TCGA matrices and the fitted MOFA model. `data/README.md` lists every required file, the format it must be in, and where it comes from. Two cohorts are downloaded at run time by GEOquery (GSE39582 and GSE25055).
+The script needs objects produced by an earlier preprocessing step that is not part of this repository: the MOFA input matrices, patient metadata, the matched TCGA matrices and the fitted MOFA model. `data/README.md` lists every required file, the format it must be in, and where it comes from. One cohort is downloaded at run time by GEOquery (GSE25055).
 
 No data files are committed here.
 
@@ -85,7 +86,7 @@ The random seed is 2026.
 | --- | --- |
 | TCGA BRCA, LUAD, COAD | Genomic Data Commons, TCGA PanCancer Atlas |
 | METABRIC | cBioPortal, METABRIC breast cancer cohort |
-| GSE39582 | GEO, colon cancer cohort |
 | GSE25055 | GEO, breast neoadjuvant chemotherapy cohort |
 | GDSC2 | Genomics of Drug Sensitivity in Cancer, release 2 (oncoPredict training set) |
 | Illumina 450K annotation | Bioconductor, IlluminaHumanMethylation450kanno.ilmn12.hg19 |
+
