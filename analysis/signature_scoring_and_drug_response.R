@@ -1,4 +1,17 @@
-setwd(choose.dir())
+# Working directory: the repository root. run_all.R sets it before sourcing
+# this file; when the file is run on its own, the root is found by walking up
+# from the current directory, so there is no folder dialog and no manual step.
+cs6_root_dir <- get0("CS6_ROOT", ifnotfound = "")
+if (is.null(cs6_root_dir) || !nzchar(cs6_root_dir)) {
+  cs6_root_dir <- normalizePath(getwd())
+  while (!(file.exists(file.path(cs6_root_dir, "config.R")) &&
+           dir.exists(file.path(cs6_root_dir, "analysis")))) {
+    if (identical(dirname(cs6_root_dir), cs6_root_dir))
+      stop("Could not find the repository root: run this from inside the repository, or set CS6_ROOT.")
+    cs6_root_dir <- dirname(cs6_root_dir)
+  }
+}
+setwd(cs6_root_dir)
 
 DRUG_SOURCE    <- "oncopredict"
 RNA_MIN_SHARE  <- 70  
