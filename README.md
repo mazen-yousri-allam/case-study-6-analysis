@@ -2,7 +2,7 @@
 
 Analysis code for a cancer precision-medicine case study across three TCGA cohorts: breast invasive carcinoma (BRCA), lung adenocarcinoma (LUAD) and colon adenocarcinoma (COAD).
 
-A MOFA2 factor model summarises the multi-omics data of each cohort into latent factors. The script turns those factors into candidate gene signatures, tests them against survival, mutation and copy-number data, predicts drug response with oncoPredict, checks the signatures in external cohorts, and builds the gene lists behind the qPCR panel and the methylation follow-up.
+A MOFA2 factor model summarises the multi-omics data of each cohort into latent factors. The pipeline turns those factors into candidate gene signatures, tests them against survival, mutation and copy-number data, predicts drug response with oncoPredict, checks the signatures in external cohorts, and builds the gene lists behind the qPCR panel and the methylation follow-up.
 
 ## Scope and status
 
@@ -11,24 +11,74 @@ A MOFA2 factor model summarises the multi-omics data of each cohort into latent 
 - The experimental work described in the full version of the report (Western blot, IHC, flow cytometry, ChIP-seq, qPCR) is a set of proposed protocols, not results. The paper itself reports the computational analysis only.
 - Predicted drug response is a model estimate trained on GDSC2, not a measured sensitivity.
 - `results/qpcr_panel.csv` is the discovery panel: `N_REF` reference genes chosen from the data and `PANEL_N` genes per role. It is not the manuscript's panel. The paper reports a curated panel of 38 genes in eight groups whose three reference genes are CIAO1 and HNRNPL from this selection plus SF3A1 from the published pan-cancer reference set (Krasnov et al., 2019), so the script's panel output and the paper's panel are deliberately different objects.
+- Steps 01 to 04 (download, matching, preprocessing, model fit) were written from the pipeline that produced `results/` and follow the file formats the analysis reads. They have not been re-run end to end on a clean machine. Step 05, the analysis, is the script that produced the reported results.
 
 ## Repository layout
 
 ```
 .
+├── run_all.R                                   one entry point, steps 01 to 05
+├── config.R                                    every setting the pipeline uses
+├── dependencies.R                              package list and installer
+├── R/
+│   └── utils.R                                 root detection, logging, guards
+├── preprocessing/
+│   ├── 01_download_tcga.R                      TCGA download from the GDC
+│   ├── 02_match_patients.R                     sample selection and patient matching
+│   ├── 03_preprocess_multiomics.R              the four MOFA views
+│   └── 04_fit_mofa.R                           MOFA fit and the factor survival screen
+├── scripts/
+│   └── fetch_public_data.R                     GDSC2 and METABRIC downloads
 ├── analysis/
-│   └── signature_scoring_and_drug_response.R   the pipeline, in four parts
-├── data/
-│   └── README.md                               required inputs and where each comes from
-├── results/
-│   └── README.md                               every table the script writes
+│   └── signature_scoring_and_drug_response.R   the analysis, in four parts
+├── data/README.md                              what each input is
+├── results/README.md                           every table the pipeline writes
+├── sessionInfo.txt                             written by every run
 ├── .gitignore
 └── README.md
 ```
 
-The script reads and writes relative to the working directory, so run it with the working directory set to the repository root. See [Run](#run).
+## Run
 
-## What the script does
+Install the packages once, then run the pipeline:
+
+```sh
+Rscript dependencies.R     # installs what is missing, prints the versions it found
+Rscript run_all.R          # download, preprocess, fit, analyse
+```
+
+`run_all.R` takes a few switches:
+
+```sh
+Rscript run_all.R --from 03       # start at step 03 and go on
+Rscript run_all.R --only 05       # the analysis only
+Rscript run_all.R --no-analysis   # data and model only
+Rscript run_all.R --refit         # refit MOFA even though the model exists
+```
+
+In RStudio, open `run_all.R` and source it. Nothing in the pipeline prompts for input: the working directory is resolved from the repository itself, the settings are in `config.R`, and the downloads are done by the scripts.
+
+| Step | File | What it does | Writes |
+| --- | --- | --- | --- |
+| 01 | `preprocessing/01_download_tcga.R` | Downloads TCGA RNA, methylation, copy number, mutation and clinical data for each cohort, then GDSC2 and METABRIC | `raw/`, `gdsc/`, `brca_metabric/` |
+| 02 | `preprocessing/02_match_patients.R` | Keeps primary tumour samples, one per patient, and matches patients across the four layers | `processed/` |
+| 03 | `preprocessing/03_preprocess_multiomics.R` | Builds the four MOFA views: log2 CPM RNA, methylation M-values, gene-level copy number, binary mutations, each centred inside its tumour type | `preprocessed/mofa_input.rds`, `preprocessed/meta.rds`, `results/preprocessing_qc.csv` |
+| 04 | `preprocessing/04_fit_mofa.R` | Fits MOFA2 with one group per tumour type and screens the factors against survival | `results/mofa_model.hdf5`, `results/factor_survival_cox.csv` |
+| 05 | `analysis/signature_scoring_and_drug_response.R` | The analysis itself, in four parts | every other table in `results/` |
+
+Each step keeps work that already exists: a downloaded file, a matched cohort, a fitted model. `FORCE_DOWNLOAD` and `REFIT_MOFA` in `config.R` override that. Every run writes `logs/run_<timestamp>.log` and refreshes `sessionInfo.txt`.
+
+### Downloads
+
+`scripts/fetch_public_data.R` fetches the two datasets the analysis reads from disk. GDSC2 comes from the oncoPredict OSF project (`https://osf.io/c6tfx/`), whose file list is read from the OSF API rather than hard-coded. METABRIC comes from the cBioPortal data hub as `brca_metabric.tar.gz`, and the script keeps only the two files the analysis reads. GSE25055 is downloaded by GEOquery inside the analysis.
+
+Set `DOWNLOAD_METABRIC <- FALSE` in `config.R` for a run without the external breast validation; the analysis then skips it and prints a message.
+
+### Versions
+
+`renv` pins the library. When `renv.lock` exists, every run restores from it first. When it does not, the first run snapshots the library that worked into `renv.lock`, and that file belongs in the repository. `sessionInfo.txt` records the R version, platform and package versions of the last run. Both are controlled by `USE_RENV` in `config.R`.
+
+## What the analysis does
 
 Four parts, run in order. Each part clears the global environment down to the settings it needs (`clean_session()`), so the script runs from the top or part by part.
 
@@ -60,23 +110,15 @@ GSE25055, a breast cohort treated with neoadjuvant taxane and anthracycline. Com
 
 Annotates the strongest methylation markers from the model against the Illumina 450K hg19 manifest: gene, gene region, relation to CpG island, regulatory feature, and whether the gene also appears in the RNA signature.
 
-## Inputs
+## Inputs and outputs
 
-The script needs objects produced by an earlier preprocessing step that is not part of this repository: the MOFA input matrices, patient metadata, the matched TCGA matrices and the fitted MOFA model. `data/README.md` lists every required file, the format it must be in, and where it comes from. One cohort is downloaded at run time by GEOquery (GSE25055).
+Steps 01 to 04 produce every input the analysis reads. `data/README.md` lists each file, its format and where it comes from; `results/README.md` describes each table and the question it answers.
 
-No data files are committed here.
+No data file is committed here. `raw/`, `processed/`, `preprocessed/`, `gdsc/` and `brca_metabric/` are all in `.gitignore`.
 
-## Outputs
+## Settings
 
-`results/README.md` describes each table the script writes and the question it answers. The script also writes `results/analysis_objects.RData`, which holds the intermediate objects reused inside Part 2.
-
-## Run
-
-1. R with Bioconductor and these packages: MOFA2, SummarizedExperiment, matrixStats, edgeR, survival, timeROC, clusterProfiler, msigdbr, dplyr, tidyr, GEOquery, Biobase, oncoPredict, minfi, IlluminaHumanMethylation450kanno.ilmn12.hg19. Part 4 installs the last two if they are missing.
-2. Put the input folders at the repository root, as `data/README.md` describes.
-3. Open `analysis/signature_scoring_and_drug_response.R`. The first line is `setwd(choose.dir())`: the script asks for a folder and makes it the working directory. Choose the repository root, so `results/`, `preprocessed/`, `processed/`, `brca_metabric/` and `gdsc/` resolve.
-4. Run the whole file, or one part at a time. Settings sit at the top of each part: `RNA_MIN_SHARE`, `FDR_CUT`, `SIG_SIZES`, `N_TOP`, `PANEL_N`, `DRUG_SOURCE`, `RESPONSE_GSE`, `RESPONSE_DRUGS` and others.
-5. The oncoPredict step is resumable: existing `results/oncopredict_<tumour>.csv` files are kept and only missing cohorts are recomputed. Part 3 needs internet access for GEOquery.
+`config.R` holds the pipeline settings: cohorts, folders, the RNA, methylation, copy-number and mutation filters, the MOFA views, likelihoods and number of factors, the seed, and the run switches. The analysis keeps its own analysis settings at the top of each part (`RNA_MIN_SHARE`, `FDR_CUT`, `SIG_SIZES`, `N_TOP`, `PANEL_N`, `DRUG_SOURCE`, `RESPONSE_GSE`, `RESPONSE_DRUGS` and others).
 
 The random seed is 2026.
 
@@ -89,4 +131,3 @@ The random seed is 2026.
 | GSE25055 | GEO, breast neoadjuvant chemotherapy cohort |
 | GDSC2 | Genomics of Drug Sensitivity in Cancer, release 2 (oncoPredict training set) |
 | Illumina 450K annotation | Bioconductor, IlluminaHumanMethylation450kanno.ilmn12.hg19 |
-

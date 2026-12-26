@@ -10,3 +10,11 @@ preprocessed/
 processed/
 brca_metabric/
 gdsc/
+
+# Downloaded raw data and run logs
+raw/
+logs/
+
+# renv library; renv.lock itself is committed
+renv/
+.Rprofile
