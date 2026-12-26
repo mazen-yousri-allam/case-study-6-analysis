@@ -21,12 +21,25 @@ p <- cs6_paths()
 cs6_log("STEP", "public data: GDSC2 and METABRIC")
 
 # --- GDSC2 (oncoPredict training data) --------------------------------------
-# The OSF project lists its files through an API, so the script asks for the
-# file names instead of hard-coding links that change when the project is
-# reorganised.
+# The OSF project publishes one archive rather than the individual files, so the
+# script asks the OSF API what is there. Individual rds files are downloaded
+# directly when the project ever publishes them; an archive is opened and only
+# the two GDSC2 files oncoPredict trains on are kept.
 gdsc_done <- function(dir) {
   files <- list.files(dir, pattern = "GDSC2_(Expr|Res).*\\.rds$", recursive = TRUE, full.names = TRUE)
   any(grepl("GDSC2_Expr", files)) && any(grepl("GDSC2_Res", files))
+}
+
+osf_files <- function(node = "c6tfx") {
+  url <- sprintf("https://api.osf.io/v2/nodes/%s/files/osfstorage/?page[size]=100", node)
+  out <- list()
+  while (!is.null(url)) {
+    js <- jsonlite::fromJSON(url, simplifyVector = FALSE)
+    for (it in js$data) out[[length(out) + 1]] <- list(name = it$attributes$name,
+                                                       url = it$links$download)
+    url <- js$links$next
+  }
+  out
 }
 
 fetch_gdsc <- function() {
@@ -36,33 +49,42 @@ fetch_gdsc <- function() {
     return(invisible(TRUE))
   }
   cs6_require("jsonlite", "GDSC2 download")
-  listing <- tryCatch({
-    url <- "https://api.osf.io/v2/nodes/c6tfx/files/osfstorage/?page[size]=100"
-    out <- list()
-    while (!is.null(url)) {
-      js <- jsonlite::fromJSON(url, simplifyVector = FALSE)
-      for (it in js$data) out[[length(out) + 1]] <- list(name = it$attributes$name,
-                                                         url = it$links$download)
-      url <- js$links$next
-    }
-    out
-  }, error = function(e) e)
+  listing <- tryCatch(osf_files(), error = function(e) e)
   if (inherits(listing, "error")) {
-    cs6_log("WARN", "  GDSC2: could not list the OSF project (", conditionMessage(listing), ")")
-    cs6_log("WARN", "  download GDSC2_Expr*.rds and GDSC2_Res*.rds by hand from https://osf.io/c6tfx/ into ", DIR_GDSC)
+    cs6_log("WARN", "  GDSC2: could not read the OSF project (", conditionMessage(listing), ")")
+    cs6_log("WARN", "  fetch GDSC2 by hand from https://osf.io/c6tfx/ into ", DIR_GDSC)
     return(invisible(FALSE))
   }
+
   wanted <- Filter(function(x) grepl("^GDSC2_(Expr|Res).*\\.rds$", x$name), listing)
-  if (!length(wanted)) {
-    cs6_log("WARN", "  GDSC2: no GDSC2_Expr/GDSC2_Res files listed at https://osf.io/c6tfx/")
+  if (length(wanted)) {
+    for (f in wanted) {
+      dest <- file.path(p$gdsc, f$name)
+      if (file.exists(dest) && !FORCE_DOWNLOAD) next
+      utils::download.file(f$url, dest, mode = "wb", quiet = TRUE)
+      cs6_log("DONE", "  GDSC2: ", f$name)
+    }
+    return(invisible(TRUE))
+  }
+
+  archive <- Filter(function(x) grepl("\\.zip$", x$name, ignore.case = TRUE), listing)
+  if (!length(archive)) {
+    cs6_log("WARN", "  GDSC2: the OSF project lists no rds files and no archive")
     return(invisible(FALSE))
   }
-  for (f in wanted) {
-    dest <- file.path(p$gdsc, f$name)
-    if (file.exists(dest) && !FORCE_DOWNLOAD) next
-    utils::download.file(f$url, dest, mode = "wb", quiet = TRUE)
-    cs6_log("DONE", "  GDSC2: ", f$name)
+  tmp <- tempfile(fileext = ".zip")
+  cs6_log("INFO", "  GDSC2: downloading ", archive[[1]]$name, ", then extracting the two training files")
+  utils::download.file(archive[[1]]$url, tmp, mode = "wb", quiet = TRUE)
+  members <- utils::unzip(tmp, list = TRUE)$Name
+  keep <- grep("GDSC2_(Expr|Res).*\\.rds$", members, value = TRUE)
+  if (!length(keep)) {
+    cs6_log("WARN", "  GDSC2: ", archive[[1]]$name, " holds no GDSC2 rds files")
+    unlink(tmp)
+    return(invisible(FALSE))
   }
+  utils::unzip(tmp, files = keep, exdir = p$gdsc, junkpaths = TRUE)
+  unlink(tmp)
+  for (k in keep) cs6_log("DONE", "  GDSC2: ", basename(k))
   invisible(TRUE)
 }
 
