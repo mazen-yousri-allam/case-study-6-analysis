@@ -70,7 +70,7 @@ Each step keeps work that already exists: a downloaded file, a matched cohort, a
 
 ### Downloads
 
-`scripts/fetch_public_data.R` fetches the two datasets the analysis reads from disk. GDSC2 comes from the oncoPredict OSF project (`https://osf.io/c6tfx/`), whose file list is read from the OSF API rather than hard-coded. METABRIC comes from the cBioPortal data hub as `brca_metabric.tar.gz`, and the script keeps only the two files the analysis reads. GSE25055 is downloaded by GEOquery inside the analysis.
+`scripts/fetch_public_data.R` fetches the two datasets the analysis reads from disk. GDSC2 comes from the oncoPredict OSF project (`https://osf.io/c6tfx/`): the script asks the OSF API what the project holds, downloads the single archive it publishes, and extracts only the two GDSC2 training files, about 100 MB out of the archive's 686 MB. METABRIC comes from the cBioPortal data hub as `brca_metabric.tar.gz`, and the script keeps only the two files the analysis reads. GSE25055 is downloaded by GEOquery inside the analysis.
 
 Set `DOWNLOAD_METABRIC <- FALSE` in `config.R` for a run without the external breast validation; the analysis then skips it and prints a message.
 
