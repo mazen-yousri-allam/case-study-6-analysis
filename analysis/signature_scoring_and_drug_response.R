@@ -57,6 +57,10 @@ rna_factors <- function(model, min_share = RNA_MIN_SHARE) {
 
 keep_settings <- c("DRUG_SOURCE", "RNA_MIN_SHARE", "RESPONSE_GSE", "RESPONSE_DRUGS", "score_sig", "geo_genes",
                    "gdsc_train", "predict_drugs", "rna_factors", "keep_settings", "clean_session")
+# Note on scope: clean_session() empties the global environment. Under
+# run_all.R every step is sourced into its own environment, so this frees
+# nothing there and is not a leak. It matters when the file is run from the
+# top in an interactive session, where the parts share the global environment.
 clean_session <- function() {
   rm(list = setdiff(ls(envir = globalenv()), keep_settings), envir = globalenv())
   gc()
