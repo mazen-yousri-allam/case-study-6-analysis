@@ -65,7 +65,11 @@ main <- function() {
     if (!from %in% run) stop("--from takes one of: ", paste(run, collapse = ", "), call. = FALSE)
     run <- run[match(from, run):length(run)]
   }
-  if (has_flag("--no-analysis")) run <- setdiff(run, "05")
+  if (has_flag("--no-analysis") || !isTRUE(RUN_ANALYSIS)) {
+    run <- setdiff(run, "05")
+    if (!has_flag("--no-analysis"))
+      cs6_log("INFO", "step 05 switched off by RUN_ANALYSIS in config.R")
+  }
   if (has_flag("--refit")) REFIT_MOFA <- TRUE
 
   source("dependencies.R", local = TRUE)
